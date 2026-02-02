@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TexStock: Inventory Intelligence Hub</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Font for Textile/Premium feel -->
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+    
+    <!-- Chosen Palette: Warm Neutrals with Textile Accents -->
+    <!-- 
+        Background: Stone-50 (#fafaf9)
+        Surface: White (#ffffff)
+        Primary Text: Slate-800 (#1e293b)
+        Accent Primary: Indigio-900 (Deep Navy - Professionalism)
+        Accent Warning: Amber-600 (Gold/Ochre - Attention)
+        Accent Danger: Rose-700 (Deep Red - Alert)
+        Accent Success: Emerald-700 (Green - Fresh)
+    -->
+
+    <style>
+        body { font-family: 'Lato', sans-serif; background-color: #fafaf9; color: #1e293b; }
+        h1, h2, h3, .brand-font { font-family: 'Playfair Display', serif; }
+        
+        /* Custom Range Slider Styling */
+        input[type=range] {
+            -webkit-appearance: none; 
+            width: 100%; 
+            background: transparent; 
+        }
+        
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #312e81; /* Indigo 900 */
+            cursor: pointer;
+            margin-top: -8px; 
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+        
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 2px;
+        }
+
+        /* Chart Container Rules as per requirements */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px; /* Max width to prevent stretching */
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px; /* Base height */
+            max-height: 400px;
+        }
+        
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+
+        .tab-active {
+            border-bottom: 3px solid #312e81;
+            color: #312e81;
+            font-weight: 700;
+        }
+        
+        .tab-inactive {
+            color: #64748b;
+            font-weight: 400;
+        }
+        .tab-inactive:hover {
+            color: #312e81;
+        }
+    </style>
+
+    <!-- Application Structure Plan:
+        1. Header: Branding and Context (Textile Inventory Focus).
+        2. Navigation: Tabs for "Definitions", "Analyzer (Simulator)", and "Dashboard".
+        3. Definitions (Reference): Visual cards explaining the Age/Transfer/Sales logic from the source doc.
+        4. Analyzer (Interaction): A calculator tool. User inputs specific days/percentages via sliders. System outputs the Classification Level and Recommendations.
+           - Why? Allows floor managers to quick-check specific SKUs without calculating manually.
+        5. Dashboard (Synthesis): Mock data visualization showing the "Big Picture" of a textile warehouse using the report's metrics.
+        6. Footer: Summary.
+    -->
+
+    <!-- Visualization & Content Choices:
+        1. Definitions: Static Grid Cards. Goal: Inform/Reference.
+        2. Analyzer: Input ranges + Dynamic DOM updating. Goal: Calculate/Operationalize.
+        3. Dashboard Charts: 
+           - Doughnut (Chart.js): Inventory Age Breakdown.
+           - Bar Chart (Chart.js): Transfer Efficiency (Warehouse to Floor).
+           - Scatter Plot (Chart.js): Sales Velocity vs. Stock Age (The Matrix).
+           - Justification: These visuals map directly to the "Why This Table Is Useful" section (Identify high-performing stock, Detect dead stock).
+        
+        CONFIRMATION: NO SVG graphics used. NO Mermaid JS used.
+    -->
+</head>
+<body class="flex flex-col min-h-screen">
+
+    <!-- Header -->
+    <header class="bg-white shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center">
+                    <span class="text-2xl brand-font text-indigo-900 font-bold tracking-wide">TexStock Intelligence</span>
+                </div>
+                <div class="hidden md:flex space-x-8">
+                    <button onclick="switchTab('definitions')" id="btn-definitions" class="tab-active px-3 py-2 text-sm uppercase tracking-wider transition-colors">Standards & Logic</button>
+                    <button onclick="switchTab('analyzer')" id="btn-analyzer" class="tab-inactive px-3 py-2 text-sm uppercase tracking-wider transition-colors">SKU Analyzer</button>
+                    <button onclick="switchTab('dashboard')" id="btn-dashboard" class="tab-inactive px-3 py-2 text-sm uppercase tracking-wider transition-colors">Warehouse Dashboard</button>
+                </div>
+                <!-- Mobile Menu Button (Simplified for this demo) -->
+                <div class="md:hidden">
+                    <button onclick="switchTab('analyzer')" class="text-indigo-900 font-bold">Analyze SKU</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+
+        <!-- INTRO CONTEXT BLOCK -->
+        <div class="mb-8 text-center max-w-3xl mx-auto">
+            <h1 class="text-3xl md:text-4xl text-slate-800 mb-4">Inventory Age & Performance Review</h1>
+            <p class="text-lg text-slate-600 leading-relaxed">
+                Applying the <strong>Product Age Classification Standards</strong> to our textile inventory. 
+                This tool unifies <span class="text-indigo-900 font-semibold">Warehouse Age</span>, <span class="text-indigo-900 font-semibold">Floor Transfer Speed</span>, and <span class="text-indigo-900 font-semibold">Sales Velocity</span> to identify stock health.
+                Use the tabs to review standards, analyze specific fabric rolls, or view aggregate performance.
+            </p>
+        </div>
+
+        <!-- TAB 1: DEFINITIONS & STANDARDS -->
+        <div id="tab-definitions" class="space-y-12 animate-fade-in">
+            
+            <!-- Section Intro -->
+            <div class="bg-indigo-50 border-l-4 border-indigo-900 p-6 rounded-r-lg">
+                <h3 class="text-xl font-bold text-indigo-900 mb-2">Defining the Standards</h3>
+                <p class="text-slate-700">Before analyzing data, we must establish the baseline. These classifications define the lifecycle of a product from the moment it is received (GRN) to its performance on the retail floor. This structure allows us to consistently tag inventory as "Fresh," "Old," or "Dormant."</p>
+            </div>
+
+            <!-- Standard 1: Product Age -->
+            <div>
+                <div class="flex items-center mb-6">
+                    <div class="w-8 h-8 rounded-full bg-slate-800 text-white flex items-center justify-center font-bold mr-3">1</div>
+                    <h2 class="text-2xl font-bold text-slate-800">Product Age Classification</h2>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
+                    <!-- Cards -->
+                    <div class="bg-white p-4 rounded-lg shadow border-t-4 border-emerald-500">
+                        <div class="text-emerald-700 font-bold uppercase text-xs mb-1">0–30 Days</div>
+                        <div class="text-xl font-bold text-slate-800 mb-2">Very Fresh</div>
+                        <p class="text-sm text-slate-500">Newly received or recently moved items.</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-lg shadow border-t-4 border-emerald-300">
+                        <div class="text-emerald-600 font-bold uppercase text-xs mb-1">31–90 Days</div>
+                        <div class="text-xl font-bold text-slate-800 mb-2">Fresh</div>
+                        <p class="text-sm text-slate-500">Normal age within operational cycle.</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-lg shadow border-t-4 border-yellow-400">
+                        <div class="text-yellow-600 font-bold uppercase text-xs mb-1">91–180 Days</div>
+                        <div class="text-xl font-bold text-slate-800 mb-2">Moderate</div>
+                        <p class="text-sm text-slate-500">Items beginning to slow in movement.</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-lg shadow border-t-4 border-orange-400">
+                        <div class="text-orange-600 font-bold uppercase text-xs mb-1">181–270 Days</div>
+                        <div class="text-xl font-bold text-slate-800 mb-2">Old</div>
+                        <p class="text-sm text-slate-500">Requires attention due to holding time.</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-lg shadow border-t-4 border-red-600">
+                        <div class="text-red-700 font-bold uppercase text-xs mb-1">271–365+ Days</div>
+                        <div class="text-xl font-bold text-slate-800 mb-2">Very Old</div>
+                        <p class="text-sm text-slate-500">High-risk. Needs promotion or write-off.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Standard 2: Transfer Age -->
+            <div>
+                <div class="flex items-center mb-6">
+                    <div class="w-8 h-8 rounded-full bg-slate-800 text-white flex items-center justify-center font-bold mr-3">2</div>
+                    <h2 class="text-2xl font-bold text-slate-800">Transfer Efficiency (Warehouse &#8594; Floor)</h2>
+                </div>
+                <div class="bg-white rounded-lg shadow overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-slate-200">
+                            <thead class="bg-slate-50">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Days Range</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Level Name</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Operational Context</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-slate-200">
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900">0–30 Days</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-emerald-700 font-bold">Very Active Transfer</td>
+                                    <td class="px-6 py-4 text-sm text-slate-500">Good coordination. Stock moves quickly to sales floor.</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900">31–90 Days</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-emerald-600">Active Transfer</td>
+                                    <td class="px-6 py-4 text-sm text-slate-500">Normal transfer speed.</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900">181–270 Days</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-orange-600">Slow Transfer</td>
+                                    <td class="px-6 py-4 text-sm text-slate-500">Bottleneck detected. Stock is sitting in backroom/warehouse.</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900">271+ Days</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-red-600 font-bold">Dormant Stock</td>
+                                    <td class="px-6 py-4 text-sm text-slate-500">Non-transferred. Potential dead stock in warehouse.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Standard 3: Sales Moving -->
+            <div class="pb-12">
+                <div class="flex items-center mb-6">
+                    <div class="w-8 h-8 rounded-full bg-slate-800 text-white flex items-center justify-center font-bold mr-3">3</div>
+                    <h2 class="text-2xl font-bold text-slate-800">Sales Moving % (Demand)</h2>
+                </div>
+                <div class="flex flex-col md:flex-row gap-4 justify-between text-center">
+                    <div class="flex-1 bg-red-50 p-4 rounded border border-red-100">
+                        <div class="text-2xl font-bold text-red-800">0–15%</div>
+                        <div class="text-sm font-bold uppercase text-red-600">Non-Moving</div>
+                    </div>
+                    <div class="flex-1 bg-orange-50 p-4 rounded border border-orange-100">
+                        <div class="text-2xl font-bold text-orange-800">16–30%</div>
+                        <div class="text-sm font-bold uppercase text-orange-600">Slow</div>
+                    </div>
+                    <div class="flex-1 bg-yellow-50 p-4 rounded border border-yellow-100">
+                        <div class="text-2xl font-bold text-yellow-800">31–50%</div>
+                        <div class="text-sm font-bold uppercase text-yellow-600">Moderate</div>
+                    </div>
+                    <div class="flex-1 bg-emerald-50 p-4 rounded border border-emerald-100">
+                        <div class="text-2xl font-bold text-emerald-800">51–75%</div>
+                        <div class="text-sm font-bold uppercase text-emerald-600">Fast</div>
+                    </div>
+                    <div class="flex-1 bg-indigo-50 p-4 rounded border border-indigo-100">
+                        <div class="text-2xl font-bold text-indigo-800">> 75%</div>
+                        <div class="text-sm font-bold uppercase text-indigo-600">Very Fast</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: ANALYZER (SIMULATOR) -->
+        <div id="tab-analyzer" class="hidden space-y-8 animate-fade-in">
+            
+            <!-- Intro -->
+            <div class="text-center max-w-2xl mx-auto mb-8">
+                <h2 class="text-2xl font-bold text-slate-800">Interactive SKU Logic Calculator</h2>
+                <p class="text-slate-600">Enter the metrics for a specific item (e.g., a roll of Linen or Silk) to see its classification and recommended action based on the "Combination Logic" defined in the report.</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                
+                <!-- Inputs Column -->
+                <div class="lg:col-span-5 bg-white p-6 rounded-xl shadow-lg border border-slate-100">
+                    <h3 class="text-lg font-bold text-slate-800 mb-6 border-b pb-2">Input SKU Metrics</h3>
+                    
+                    <!-- Warehouse Age Input -->
+                    <div class="mb-8">
+                        <label class="flex justify-between items-center mb-2">
+                            <span class="text-sm font-bold text-slate-700">Warehouse Age (Days)</span>
+                            <span id="val-warehouse" class="text-sm font-mono bg-slate-100 px-2 py-1 rounded">45 days</span>
+                        </label>
+                        <input type="range" id="input-warehouse" min="0" max="400" value="45" oninput="updateAnalyzer()">
+                        <div class="flex justify-between text-xs text-slate-400 mt-1">
+                            <span>New (0)</span>
+                            <span>Critical (365+)</span>
+                        </div>
+                    </div>
+
+                    <!-- Floor Transfer Age Input -->
+                    <div class="mb-8">
+                        <label class="flex justify-between items-center mb-2">
+                            <span class="text-sm font-bold text-slate-700">Floor Transfer Age (Days)</span>
+                            <span id="val-floor" class="text-sm font-mono bg-slate-100 px-2 py-1 rounded">10 days</span>
+                        </label>
+                        <input type="range" id="input-floor" min="0" max="400" value="10" oninput="updateAnalyzer()">
+                        <div class="flex justify-between text-xs text-slate-400 mt-1">
+                            <span>Fresh Move (0)</span>
+                            <span>Stagnant (365+)</span>
+                        </div>
+                        <p class="text-xs text-slate-400 italic mt-2">* Must be &le; Warehouse Age</p>
+                    </div>
+
+                    <!-- Sales Moving Input -->
+                    <div class="mb-4">
+                        <label class="flex justify-between items-center mb-2">
+                            <span class="text-sm font-bold text-slate-700">Sales Moving (%)</span>
+                            <span id="val-sales" class="text-sm font-mono bg-slate-100 px-2 py-1 rounded">80%</span>
+                        </label>
+                        <input type="range" id="input-sales" min="0" max="100" value="80" oninput="updateAnalyzer()">
+                        <div class="flex justify-between text-xs text-slate-400 mt-1">
+                            <span>Non-Moving (0%)</span>
+                            <span>Very Fast (100%)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Results Column -->
+                <div class="lg:col-span-7 space-y-6">
+                    
+                    <!-- Main Status Card -->
+                    <div id="result-card" class="bg-indigo-900 text-white p-8 rounded-xl shadow-xl transition-colors duration-500">
+                        <div class="uppercase tracking-widest text-xs opacity-75 mb-2">Current Classification</div>
+                        <h2 id="result-title" class="text-3xl md:text-4xl brand-font font-bold mb-4">Excellent Stock Performance</h2>
+                        <div class="h-1 w-20 bg-white/30 mb-4"></div>
+                        <p id="result-desc" class="text-lg opacity-90 leading-relaxed">
+                            This item is fresh in the warehouse, recently transferred to the floor, and selling very fast. It is a prime example of healthy inventory flow.
+                        </p>
+                    </div>
+
+                    <!-- Details Grid -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-white p-5 rounded-lg shadow border-l-4 border-slate-300">
+                            <h4 class="text-xs font-bold text-slate-500 uppercase mb-1">Operational Action</h4>
+                            <p id="result-action" class="font-bold text-slate-800">Replenish immediately / Maintain premium placement</p>
+                        </div>
+                        <div class="bg-white p-5 rounded-lg shadow border-l-4 border-slate-300">
+                            <h4 class="text-xs font-bold text-slate-500 uppercase mb-1">Risk Assessment</h4>
+                            <p id="result-risk" class="font-bold text-slate-800">Low Risk</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: DASHBOARD -->
+        <div id="tab-dashboard" class="hidden space-y-10 animate-fade-in">
+            
+            <!-- Dashboard Header -->
+            <div class="flex flex-col md:flex-row justify-between items-end border-b border-slate-200 pb-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-slate-800">Warehouse Overview: Q1 2026</h2>
+                    <p class="text-slate-500">Aggregate analysis of 2,450 Textile SKUs</p>
+                </div>
+                <div class="mt-4 md:mt-0">
+                    <button class="bg-indigo-900 text-white px-4 py-2 rounded text-sm hover:bg-indigo-800 transition shadow">Export Report</button>
+                </div>
+            </div>
+
+            <!-- Top Level Metrics -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="bg-white p-4 rounded shadow border-l-4 border-emerald-500">
+                    <div class="text-slate-500 text-xs uppercase font-bold">Total "Fresh" Stock</div>
+                    <div class="text-2xl font-bold text-slate-800">62%</div>
+                </div>
+                <div class="bg-white p-4 rounded shadow border-l-4 border-yellow-500">
+                    <div class="text-slate-500 text-xs uppercase font-bold">Slow Transfer</div>
+                    <div class="text-2xl font-bold text-slate-800">18%</div>
+                </div>
+                <div class="bg-white p-4 rounded shadow border-l-4 border-red-500">
+                    <div class="text-slate-500 text-xs uppercase font-bold">Dead Stock (Critical)</div>
+                    <div class="text-2xl font-bold text-slate-800">8.5%</div>
+                </div>
+                <div class="bg-white p-4 rounded shadow border-l-4 border-indigo-500">
+                    <div class="text-slate-500 text-xs uppercase font-bold">Avg. Sales Movement</div>
+                    <div class="text-2xl font-bold text-slate-800">41%</div>
+                </div>
+            </div>
+
+            <!-- Chart Row 1 -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Inventory Age Chart -->
+                <div class="bg-white p-6 rounded-lg shadow">
+                    <h3 class="text-lg font-bold text-slate-800 mb-4">Inventory Age Distribution</h3>
+                    <div class="chart-container">
+                        <canvas id="chartAge"></canvas>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-4 text-center">Breakdown of total stock by warehouse age classification.</p>
+                </div>
+
+                <!-- Transfer Efficiency Chart -->
+                <div class="bg-white p-6 rounded-lg shadow">
+                    <h3 class="text-lg font-bold text-slate-800 mb-4">Transfer Efficiency: Warehouse to Floor</h3>
+                    <div class="chart-container">
+                        <canvas id="chartTransfer"></canvas>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-4 text-center">Time taken to move received goods to sales floor.</p>
+                </div>
+            </div>
+
+            <!-- Chart Row 2: The Matrix -->
+            <div class="bg-white p-6 rounded-lg shadow">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-bold text-slate-800">Stock Performance Matrix (Top 50 Categories)</h3>
+                    <div class="flex items-center space-x-2 text-xs">
+                        <span class="inline-block w-3 h-3 rounded-full bg-emerald-500"></span><span>High Velocity</span>
+                        <span class="inline-block w-3 h-3 rounded-full bg-red-500"></span><span>Dead Stock</span>
+                    </div>
+                </div>
+                <p class="text-sm text-slate-600 mb-4">
+                    This scatter plot visualizes the relationship between <strong class="text-indigo-900">Warehouse Age (X)</strong> and <strong class="text-indigo-900">Sales Moving % (Y)</strong>. 
+                    The ideal zone is top-left (Fresh & Fast). The danger zone is bottom-right (Old & Slow).
+                </p>
+                <div class="chart-container" style="max-width: 100%; height: 400px;">
+                    <canvas id="chartMatrix"></canvas>
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-slate-800 text-slate-300 py-8 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p class="text-sm mb-2">&copy; 2026 Textile Operations System. Based on internal Product Age Classification Standards.</p>
+            <p class="text-xs text-slate-500">Use this tool to support dashboard creation, reporting, and automated stock evaluation.</p>
+        </div>
+    </footer>
+
+    <!-- JavaScript Application Logic -->
+    <script>
+        // --- State Management ---
+        const state = {
+            currentTab: 'analyzer', // Start on analyzer as it's the most interactive "hook"
+            chartsInitialized: false
+        };
+
+        // --- Navigation Logic ---
+        function switchTab(tabId) {
+            // Hide all tabs
+            document.getElementById('tab-definitions').classList.add('hidden');
+            document.getElementById('tab-analyzer').classList.add('hidden');
+            document.getElementById('tab-dashboard').classList.add('hidden');
+            
+            // Reset Buttons
+            document.querySelectorAll('button[id^="btn-"]').forEach(btn => {
+                btn.classList.remove('tab-active');
+                btn.classList.add('tab-inactive');
+            });
+
+            // Show selected
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+            const btn = document.getElementById(`btn-${tabId}`);
+            if(btn) {
+                btn.classList.add('tab-active');
+                btn.classList.remove('tab-inactive');
+            }
+
+            // Lazy Load Charts
+            if (tabId === 'dashboard' && !state.chartsInitialized) {
+                initCharts();
+                state.chartsInitialized = true;
+            }
+        }
+
+        // --- Analyzer Logic (The Core) ---
+        function getAgeLevel(days) {
+            if (days <= 30) return "Very Fresh";
+            if (days <= 90) return "Fresh";
+            if (days <= 180) return "Moderate";
+            if (days <= 270) return "Old";
+            return "Very Old";
+        }
+
+        function getTransferLevel(days) {
+            if (days <= 30) return "Very Active";
+            if (days <= 90) return "Active";
+            if (days <= 180) return "Moderate";
+            if (days <= 270) return "Slow";
+            return "Dormant Stock";
+        }
+
+        function getSalesLevel(pct) {
+            if (pct <= 15) return "Non-Moving";
+            if (pct <= 30) return "Slow";
+            if (pct <= 50) return "Moderate";
+            if (pct <= 75) return "Fast";
+            return "Very Fast";
+        }
+
+        function updateAnalyzer() {
+            // Get Inputs
+            let wAge = parseInt(document.getElementById('input-warehouse').value);
+            let fAge = parseInt(document.getElementById('input-floor').value);
+            let sales = parseInt(document.getElementById('input-sales').value);
+
+            // Constraint: Floor Age cannot be > Warehouse Age (Physics)
+            if (fAge > wAge) {
+                fAge = wAge;
+                document.getElementById('input-floor').value = wAge;
+            }
+
+            // Update Labels
+            document.getElementById('val-warehouse').innerText = wAge + " days";
+            document.getElementById('val-floor').innerText = fAge + " days";
+            document.getElementById('val-sales').innerText = sales + "%";
+
+            // Classify
+            const wLevel = getAgeLevel(wAge);
+            const fLevel = getTransferLevel(fAge);
+            const sLevel = getSalesLevel(sales);
+
+            // Combination Logic (The "Brain" of the report)
+            let result = {
+                title: "",
+                desc: "",
+                action: "",
+                risk: "",
+                colorClass: "bg-indigo-900"
+            };
+
+            // Logic Rules derived from Report Snippet
+            if (wAge <= 90 && sales >= 50) {
+                // Fresh & Fast
+                result.title = "Excellent Performance";
+                result.desc = `Stock is ${wLevel} and moving ${sLevel}. This is the ideal state for profitability.`;
+                result.action = "Replenish / Premium Display";
+                result.risk = "Low Risk";
+                result.colorClass = "bg-emerald-700";
+            } else if (wAge > 180 && sales <= 15) {
+                // Old & No Sales
+                result.title = "Dead Stock Alert";
+                result.desc = `Stock is ${wLevel} (Critical) and sales are ${sLevel}. Immediate action required to free up capital.`;
+                result.action = "Clearance / Liquidation / Write-off";
+                result.risk = "Critical Risk";
+                result.colorClass = "bg-red-700";
+            } else if (wAge > 180 && fAge <= 30 && sales <= 30) {
+                // Old Warehouse, Just moved to floor, Slow Sales
+                result.title = "Stagnant Stock - Promo Needed";
+                result.desc = `This item sat in the warehouse (${wLevel}) and was only recently moved to floor. It is currently ${sLevel}.`;
+                result.action = "Aggressive Promotion";
+                result.risk = "High Risk";
+                result.colorClass = "bg-orange-600";
+            } else if (wAge > 90 && fAge > 90 && sales >= 30) {
+                // Moderate Age, Moderate Transfer, Moderate Sales
+                result.title = "Standard Performance";
+                result.desc = "Stock is moving at a steady pace but aging is increasing. Monitor closely.";
+                result.action = "Monitor / Slight Discount";
+                result.risk = "Moderate Risk";
+                result.colorClass = "bg-yellow-600";
+            } else {
+                // Catch all
+                result.title = `${wLevel} Stock - ${sLevel} Sales`;
+                result.desc = `Inventory age is ${wLevel}, Transfer was ${fLevel}, and Sales are ${sLevel}.`;
+                result.action = "Review Categorization";
+                result.risk = "Variable Risk";
+                result.colorClass = "bg-slate-700";
+            }
+
+            // Update DOM
+            document.getElementById('result-title').innerText = result.title;
+            document.getElementById('result-desc').innerText = result.desc;
+            document.getElementById('result-action').innerText = result.action;
+            document.getElementById('result-risk').innerText = result.risk;
+            
+            const card = document.getElementById('result-card');
+            card.className = `text-white p-8 rounded-xl shadow-xl transition-colors duration-500 ${result.colorClass}`;
+        }
+
+        // --- Dashboard Charts (Chart.js) ---
+        function initCharts() {
+            
+            // 1. Age Distribution (Doughnut)
+            const ctxAge = document.getElementById('chartAge').getContext('2d');
+            new Chart(ctxAge, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Very Fresh (0-30)', 'Fresh (31-90)', 'Moderate (91-180)', 'Old (181-270)', 'Very Old (270+)'],
+                    datasets: [{
+                        data: [25, 37, 20, 10, 8],
+                        backgroundColor: ['#10b981', '#34d399', '#facc15', '#fb923c', '#dc2626'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right' }
+                    }
+                }
+            });
+
+            // 2. Transfer Efficiency (Bar)
+            const ctxTransfer = document.getElementById('chartTransfer').getContext('2d');
+            new Chart(ctxTransfer, {
+                type: 'bar',
+                data: {
+                    labels: ['Very Active', 'Active', 'Moderate', 'Slow', 'Dormant'],
+                    datasets: [{
+                        label: 'SKU Count',
+                        data: [850, 600, 450, 300, 250],
+                        backgroundColor: '#312e81',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: { beginAtZero: true }
+                    }
+                }
+            });
+
+            // 3. The Matrix (Scatter)
+            const ctxMatrix = document.getElementById('chartMatrix').getContext('2d');
+            
+            // Generate synthetic scatter data
+            // x: Warehouse Age, y: Sales %
+            // Logic: Generally, older items have lower sales (but not always)
+            const scatterData = [];
+            for(let i=0; i<60; i++) {
+                let age = Math.floor(Math.random() * 360);
+                // Trend: older items likely sell slower, but add noise
+                let salesTrend = 100 - (age / 3.6); 
+                let sales = Math.floor(salesTrend + (Math.random() * 40 - 20));
+                if(sales < 0) sales = 0; if(sales > 100) sales = 100;
+                
+                // Color based on risk
+                let color = '#facc15'; // Moderate
+                if(sales > 50 && age < 90) color = '#10b981'; // Good
+                if(sales < 20 && age > 180) color = '#dc2626'; // Bad
+
+                scatterData.push({ x: age, y: sales, r: 6, bg: color });
+            }
+
+            new Chart(ctxMatrix, {
+                type: 'bubble',
+                data: {
+                    datasets: [{
+                        label: 'Stock Items',
+                        data: scatterData,
+                        backgroundColor: scatterData.map(d => d.bg),
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `Age: ${context.raw.x}d, Sales: ${context.raw.y}%`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { 
+                            title: { display: true, text: 'Warehouse Age (Days)' },
+                            min: 0, max: 400 
+                        },
+                        y: { 
+                            title: { display: true, text: 'Sales Moving (%)' },
+                            min: 0, max: 100 
+                        }
+                    }
+                }
+            });
+        }
+
+        // Initialize Analyzer on Load
+        window.addEventListener('load', () => {
+            // Start on Analyzer tab for immediate value
+            switchTab('analyzer'); 
+            updateAnalyzer();
+        });
+
+    </script>
+</body>
+</html>
